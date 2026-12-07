@@ -32,3 +32,46 @@ begin
   alter publication supabase_realtime add table public.messages;
 exception when duplicate_object then null;
 end $$;
+
+
+-- Private photo sharing setup (safe to run after the original setup).
+alter table public.messages add column if not exists attachment_path text;
+alter table public.messages drop constraint if exists messages_body_check;
+alter table public.messages add constraint messages_body_or_photo_check
+  check (
+    char_length(body) <= 4000 and
+    (char_length(body) > 0 or attachment_path is not null)
+  );
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('friendzone-photos', 'friendzone-photos', false, 8388608,
+        array['image/jpeg','image/png','image/gif','image/webp'])
+on conflict (id) do update set
+  public = false,
+  file_size_limit = 8388608,
+  allowed_mime_types = array['image/jpeg','image/png','image/gif','image/webp'];
+
+drop policy if exists "Friends can upload their own photos" on storage.objects;
+create policy "Friends can upload their own photos"
+on storage.objects for insert to authenticated
+with check (
+  bucket_id = 'friendzone-photos'
+  and (storage.foldername(name))[1] = auth.uid()::text
+  and auth.jwt()->>'email' in (
+    'abdullah@friendzone.local',
+    'shehryar@friendzone.local',
+    'rayyan@friendzone.local'
+  )
+);
+
+drop policy if exists "Friends can view shared photos" on storage.objects;
+create policy "Friends can view shared photos"
+on storage.objects for select to authenticated
+using (
+  bucket_id = 'friendzone-photos'
+  and auth.jwt()->>'email' in (
+    'abdullah@friendzone.local',
+    'shehryar@friendzone.local',
+    'rayyan@friendzone.local'
+  )
+);
