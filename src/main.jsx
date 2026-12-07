@@ -67,7 +67,7 @@ function renderChat() {
       </aside>
       <section class="conversation"><header class="chat-header"><div><div class="channel-name"># the three of us</div><p>Our little corner of the internet ✨</p></div><div class="header-count"><span class="online-dot"></span> 3 friends</div></header>
         <div class="messages" id="messages"><div class="welcome"><div class="welcome-icon">✳</div><h2>Welcome to your space.</h2><p>This is the beginning of your story together. Say hello!</p></div><p class="tiny">Loading messages…</p></div>
-        <div class="composer-area"><p class="error composer-error" id="chat-error"></p><form class="composer" id="composer"><input id="draft" placeholder="Message the three of us…" aria-label="Write a message"/><button id="send" disabled aria-label="Send message">↑</button></form><p class="composer-hint">A private chat, shared between the three of you.</p></div>
+        <div class="composer-area"><p class="error composer-error" id="chat-error"></p><form class="composer" id="composer"><input id="draft" placeholder="Message the three of us…" aria-label="Write a message"/><input id="photo-file" type="file" accept="image/*" hidden/><button type="button" class="attach" id="attach" aria-label="Share a photo">＋</button><button id="send" disabled aria-label="Send message">↑</button></form><p class="composer-hint">A private chat, shared between the three of you.</p></div>
       </section>
     </main>`;
 
@@ -79,6 +79,28 @@ function renderChat() {
   const draft = document.getElementById('draft');
   const send = document.getElementById('send');
   draft.addEventListener('input', () => { send.disabled = !draft.value.trim(); });
+  document.getElementById('attach').addEventListener('click', () => document.getElementById('photo-file').click());
+  document.getElementById('photo-file').addEventListener('change', async event => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const errorBox = document.getElementById('chat-error');
+    errorBox.textContent = '';
+    if (!file.type.startsWith('image/')) { errorBox.textContent = 'Please choose an image file.'; event.target.value = ''; return; }
+    if (file.size > 8 * 1024 * 1024) { errorBox.textContent = 'Please choose an image smaller than 8 MB.'; event.target.value = ''; return; }
+    const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+    const path = currentUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2) + '.' + ext;
+    const attachButton = document.getElementById('attach');
+    attachButton.disabled = true; attachButton.textContent = '…';
+    const { error: uploadError } = await supabase.storage.from('friendzone-photos').upload(path, file, { contentType: file.type, upsert: false });
+    if (uploadError) errorBox.textContent = 'Photo upload failed: ' + uploadError.message;
+    else {
+      const caption = draft.value.trim();
+      const { error: insertError } = await supabase.from('messages').insert({ sender: name, body: caption, attachment_path: path });
+      if (insertError) errorBox.textContent = 'Photo send failed: ' + insertError.message; else draft.value = '';
+    }
+    attachButton.disabled = false; attachButton.textContent = '＋'; event.target.value = '';
+    send.disabled = !draft.value.trim();
+  });
   document.getElementById('composer').addEventListener('submit', async event => {
     event.preventDefault();
     const body = draft.value.trim();
@@ -92,10 +114,19 @@ function renderChat() {
   });
 
   const list = document.getElementById('messages');
-  const showMessages = rows => {
-    list.innerHTML = `<div class="welcome"><div class="welcome-icon">✳</div><h2>Welcome to your space.</h2><p>This is the beginning of your story together. Say hello!</p></div>` +
-      rows.map(m => `<article class="message ${m.sender === name ? 'mine' : ''}"><div class="avatar message-avatar">${initials(m.sender)}</div><div class="message-content"><div class="message-meta"><b>${escapeHtml(m.sender)}</b><time>${escapeHtml(timeLabel(m.created_at))}</time></div><p>${escapeHtml(m.body)}</p></div></article>`).join('') +
-      '<div id="message-bottom"></div>';
+  const messageHtml = async m => {
+    let photo = '';
+    if (m.attachment_path) {
+      const { data } = await supabase.storage.from('friendzone-photos').createSignedUrl(m.attachment_path, 3600);
+      if (data?.signedUrl) photo = '<a class="photo-link" href="' + escapeHtml(data.signedUrl) + '" target="_blank" rel="noopener"><img class="chat-photo" src="' + escapeHtml(data.signedUrl) + '" alt="Photo shared by ' + escapeHtml(m.sender) + '" loading="lazy"/></a>';
+      else photo = '<p class="error">Photo unavailable</p>';
+    }
+    return '<article class="message ' + (m.sender === name ? 'mine' : '') + '" data-message-id="' + escapeHtml(m.id) + '"><div class="avatar message-avatar">' + initials(m.sender) + '</div><div class="message-content"><div class="message-meta"><b>' + escapeHtml(m.sender) + '</b><time>' + escapeHtml(timeLabel(m.created_at)) + '</time></div>' + (m.body ? '<p>' + escapeHtml(m.body) + '</p>' : '') + photo + '</div></article>';
+  };
+  const showMessages = async rows => {
+    const rendered = await Promise.all(rows.map(messageHtml));
+    if (renderedUserId !== currentUser?.id) return;
+    list.innerHTML = '<div class="welcome"><div class="welcome-icon">✳</div><h2>Welcome to your space.</h2><p>This is the beginning of your story together. Say hello!</p></div>' + rendered.join('') + '<div id="message-bottom"></div>';
     document.getElementById('message-bottom')?.scrollIntoView({ behavior: 'smooth' });
   };
   supabase.from('messages').select('*').order('created_at', { ascending: true }).limit(300)
@@ -110,11 +141,12 @@ function renderChat() {
       const existing = [...list.querySelectorAll('.message')].some(el => el.dataset.messageId === String(payload.new.id));
       if (existing) return;
       const m = payload.new;
-      const article = document.createElement('article');
-      article.className = 'message ' + (m.sender === name ? 'mine' : '');
-      article.dataset.messageId = String(m.id);
-      article.innerHTML = `<div class="avatar message-avatar">${initials(m.sender)}</div><div class="message-content"><div class="message-meta"><b>${escapeHtml(m.sender)}</b><time>${escapeHtml(timeLabel(m.created_at))}</time></div><p>${escapeHtml(m.body)}</p></div>`;
-      list.appendChild(article);
+      if ([...list.querySelectorAll('.message')].some(el => el.dataset.messageId === String(m.id))) return;
+      messageHtml(m).then(html => {
+        if (renderedUserId !== currentUser?.id) return;
+        const wrapper = document.createElement('div'); wrapper.innerHTML = html;
+        if (wrapper.firstElementChild) list.appendChild(wrapper.firstElementChild);
+      });
     }).subscribe();
 }
 
