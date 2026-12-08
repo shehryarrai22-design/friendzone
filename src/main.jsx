@@ -273,6 +273,35 @@ function renderChat() {
     send.disabled = !draft.value.trim();
   });
 
+  // Unlock browser audio after the user's first interaction, then play a soft chime for incoming messages.
+  let notificationAudioContext = null;
+  const unlockNotificationAudio = () => {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    if (!notificationAudioContext) notificationAudioContext = new AudioContextClass();
+    if (notificationAudioContext.state === 'suspended') notificationAudioContext.resume().catch(() => {});
+  };
+  document.addEventListener('pointerdown', unlockNotificationAudio, { once: true });
+  document.addEventListener('keydown', unlockNotificationAudio, { once: true });
+  const playMessageSound = () => {
+    if (!notificationAudioContext || notificationAudioContext.state !== 'running') return;
+    const ctx = notificationAudioContext;
+    const now = ctx.currentTime;
+    [660, 880].forEach((frequency, index) => {
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const start = now + index * 0.12;
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(frequency, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.12, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
+      oscillator.connect(gain);
+      gain.connect(ctx.destination);
+      oscillator.start(start);
+      oscillator.stop(start + 0.24);
+    });
+  };
   const list = document.getElementById('messages');
   const scrollMessagesToBottom = () => {
     const scrollNow = () => {
@@ -329,6 +358,7 @@ function renderChat() {
       if (existing) return;
       const m = payload.new;
       if ([...list.querySelectorAll('.message')].some(el => el.dataset.messageId === String(m.id))) return;
+      if (m.sender !== name) playMessageSound();
       messageHtml(m).then(async html => {
         if (renderedUserId !== currentUser?.id) return;
         const wrapper = document.createElement('div'); wrapper.innerHTML = html;
