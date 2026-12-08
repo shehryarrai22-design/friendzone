@@ -192,11 +192,14 @@ function renderChat() {
   const showTyping = (typingName, isTyping) => {
     if (typingName === name) return;
     if (isTyping) {
-      typingIndicator.textContent = typingName + ' is typing…';
+      typingIndicator.innerHTML = '<span class="avatar typing-avatar">' + initials(typingName) + '</span><span class="typing-name">' + escapeHtml(typingName) + ' is typing</span><span class="typing-dots"><i></i><i></i><i></i></span>';
+      const typingUserId = profileIdByName[typingName];
+      if (typingUserId) setAvatar(typingIndicator.querySelector('.typing-avatar'), typingName, profileCache[typingUserId] || '');
       clearTimeout(typingVisibleTimer);
-      typingVisibleTimer = setTimeout(() => { typingIndicator.textContent = ''; }, 2200);
-    } else if (typingIndicator.textContent.startsWith(typingName + ' is typing')) {
-      typingIndicator.textContent = '';
+      typingVisibleTimer = setTimeout(() => { typingIndicator.innerHTML = ''; }, 2200);
+    } else if (typingIndicator.querySelector('.typing-name')?.textContent.startsWith(typingName + ' is typing')) {
+      clearTimeout(typingVisibleTimer);
+      typingIndicator.innerHTML = '';
     }
   };
   draft.addEventListener('input', () => {
