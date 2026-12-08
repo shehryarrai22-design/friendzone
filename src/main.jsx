@@ -252,7 +252,7 @@ function renderChat() {
     else {
       const caption = draft.value.trim();
       const { error: insertError } = await supabase.from('messages').insert({ sender: name, body: caption, attachment_path: path, attachment_name: file.name, attachment_type: file.type || 'application/octet-stream' });
-      if (insertError) errorBox.textContent = 'Photo send failed: ' + insertError.message; else draft.value = '';
+      if (insertError) errorBox.textContent = 'Photo send failed: ' + insertError.message; else { draft.value = ''; scrollMessagesToBottom(); setTimeout(scrollMessagesToBottom, 250); }
     }
     attachButton.disabled = false; attachButton.textContent = '＋'; event.target.value = '';
     send.disabled = !draft.value.trim();
@@ -266,7 +266,7 @@ function renderChat() {
     document.getElementById('chat-error').textContent = '';
     const { error } = await supabase.from('messages').insert({ sender: name, body });
     if (error) document.getElementById('chat-error').textContent = error.message;
-    else draft.value = '';
+    else { draft.value = ''; scrollMessagesToBottom(); setTimeout(scrollMessagesToBottom, 250); }
     send.disabled = !draft.value.trim();
   });
 
