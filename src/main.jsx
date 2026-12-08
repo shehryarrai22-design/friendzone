@@ -67,7 +67,7 @@ function renderChat() {
       </aside>
       <section class="conversation"><header class="chat-header"><div><div class="channel-name"># the three of us</div><p>Our little corner of the internet ✨</p></div><div class="header-count"><span class="online-dot"></span> 3 friends</div></header>
         <div class="messages" id="messages"><div class="welcome"><div class="welcome-icon">✳</div><h2>Welcome to your space.</h2><p>This is the beginning of your story together. Say hello!</p></div><p class="tiny">Loading messages…</p></div>
-        <div class="composer-area"><p class="error composer-error" id="chat-error"></p><form class="composer" id="composer"><input id="draft" placeholder="Message the three of us…" aria-label="Write a message"/><input id="photo-file" type="file" accept="image/*" hidden/><button type="button" class="attach" id="attach" aria-label="Share a photo">＋</button><button id="send" disabled aria-label="Send message">↑</button></form><p class="composer-hint">A private chat, shared between the three of you.</p></div>
+        <div class="composer-area"><p class="error composer-error" id="chat-error"></p><form class="composer" id="composer"><input id="draft" placeholder="Message the three of us…" aria-label="Write a message"/><input id="photo-file" type="file" accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" hidden/><button type="button" class="attach" id="attach" aria-label="Share a photo">＋</button><button id="send" disabled aria-label="Send message">↑</button></form><p class="composer-hint">A private chat, shared between the three of you.</p></div>
       </section>
     </main>`;
 
@@ -85,8 +85,13 @@ function renderChat() {
     if (!file) return;
     const errorBox = document.getElementById('chat-error');
     errorBox.textContent = '';
-    if (!file.type.startsWith('image/')) { errorBox.textContent = 'Please choose an image file.'; event.target.value = ''; return; }
-    if (file.size > 8 * 1024 * 1024) { errorBox.textContent = 'Please choose an image smaller than 8 MB.'; event.target.value = ''; return; }
+    const isImage = file.type.startsWith('image/');
+    const isVideo = file.type.startsWith('video/');
+    const allowedExtensions = ['pdf','doc','docx','xls','xlsx','ppt','pptx','txt','csv'];
+    const extGuess = (file.name.split('.').pop() || '').toLowerCase();
+    const isDocument = allowedExtensions.includes(extGuess);
+    if (!isImage && !isVideo && !isDocument) { errorBox.textContent = 'Choose an image, video, PDF, or common document file.'; event.target.value = ''; return; }
+    if (file.size > 50 * 1024 * 1024) { errorBox.textContent = 'Please choose a file smaller than 50 MB.'; event.target.value = ''; return; }
     const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
     const path = currentUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2) + '.' + ext;
     const attachButton = document.getElementById('attach');
@@ -95,7 +100,7 @@ function renderChat() {
     if (uploadError) errorBox.textContent = 'Photo upload failed: ' + uploadError.message;
     else {
       const caption = draft.value.trim();
-      const { error: insertError } = await supabase.from('messages').insert({ sender: name, body: caption, attachment_path: path });
+      const { error: insertError } = await supabase.from('messages').insert({ sender: name, body: caption, attachment_path: path, attachment_name: file.name, attachment_type: file.type || 'application/octet-stream' });
       if (insertError) errorBox.textContent = 'Photo send failed: ' + insertError.message; else draft.value = '';
     }
     attachButton.disabled = false; attachButton.textContent = '＋'; event.target.value = '';
@@ -115,13 +120,19 @@ function renderChat() {
 
   const list = document.getElementById('messages');
   const messageHtml = async m => {
-    let photo = '';
+    let attachment = '';
     if (m.attachment_path) {
       const { data } = await supabase.storage.from('friendzone-photos').createSignedUrl(m.attachment_path, 3600);
-      if (data?.signedUrl) photo = '<a class="photo-link" href="' + escapeHtml(data.signedUrl) + '" target="_blank" rel="noopener"><img class="chat-photo" src="' + escapeHtml(data.signedUrl) + '" alt="Photo shared by ' + escapeHtml(m.sender) + '" loading="lazy"/></a>';
-      else photo = '<p class="error">Photo unavailable</p>';
+      if (data?.signedUrl) {
+        const fileUrl = escapeHtml(data.signedUrl);
+        const fileName = escapeHtml(m.attachment_name || m.attachment_path.split('/').pop() || 'Shared file');
+        const type = m.attachment_type || '';
+        if (type.startsWith('image/')) attachment = '<a class="photo-link" href="' + fileUrl + '" target="_blank" rel="noopener"><img class="chat-photo" src="' + fileUrl + '" alt="Photo shared by ' + escapeHtml(m.sender) + '" loading="lazy"/></a>';
+        else if (type.startsWith('video/')) attachment = '<video class="chat-video" controls preload="metadata"><source src="' + fileUrl + '" type="' + escapeHtml(type) + '">Your browser cannot play this video. <a href="' + fileUrl + '" target="_blank" rel="noopener">Open video</a></video>';
+        else attachment = '<a class="file-attachment" href="' + fileUrl + '" target="_blank" rel="noopener" download="' + fileName + '">📄 ' + fileName + ' <span>Download</span></a>';
+      } else attachment = '<p class="error">Attachment unavailable</p>';
     }
-    return '<article class="message ' + (m.sender === name ? 'mine' : '') + '" data-message-id="' + escapeHtml(m.id) + '"><div class="avatar message-avatar">' + initials(m.sender) + '</div><div class="message-content"><div class="message-meta"><b>' + escapeHtml(m.sender) + '</b><time>' + escapeHtml(timeLabel(m.created_at)) + '</time></div>' + (m.body ? '<p>' + escapeHtml(m.body) + '</p>' : '') + photo + '</div></article>';
+    return '<article class="message ' + (m.sender === name ? 'mine' : '') + '" data-message-id="' + escapeHtml(m.id) + '"><div class="avatar message-avatar">' + initials(m.sender) + '</div><div class="message-content"><div class="message-meta"><b>' + escapeHtml(m.sender) + '</b><time>' + escapeHtml(timeLabel(m.created_at)) + '</time></div>' + (m.body ? '<p>' + escapeHtml(m.body) + '</p>' : '') + attachment + '</div></article>';
   };
   const showMessages = async rows => {
     const rendered = await Promise.all(rows.map(messageHtml));
