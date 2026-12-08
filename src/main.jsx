@@ -67,7 +67,7 @@ function renderChat() {
       </aside>
       <section class="conversation"><header class="chat-header"><div><div class="channel-name"># the three of us</div><p>Our little corner of the internet ✨</p></div><div class="header-count"><span class="online-dot"></span> 3 friends</div></header>
         <div class="messages" id="messages"><div class="welcome"><div class="welcome-icon">✳</div><h2>Welcome to your space.</h2><p>This is the beginning of your story together. Say hello!</p></div><p class="tiny">Loading messages…</p></div>
-        <div class="composer-area"><p class="error composer-error" id="chat-error"></p><form class="composer" id="composer"><input id="draft" placeholder="Message the three of us…" aria-label="Write a message"/><input id="photo-file" type="file" accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" hidden/><button type="button" class="attach" id="attach" aria-label="Share a photo">＋</button><button id="send" disabled aria-label="Send message">↑</button></form><p class="composer-hint">A private chat, shared between the three of you.</p></div>
+        <div class="composer-area"><p class="error composer-error" id="chat-error"></p><form class="composer" id="composer"><input id="draft" placeholder="Message the three of us…" aria-label="Write a message"/><input id="photo-file" type="file" accept="image/*" hidden/><input id="video-file" type="file" accept="video/*" hidden/><input id="document-file" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" hidden/><button type="button" class="attach" id="attach" aria-label="Share files">＋</button><button id="send" disabled aria-label="Send message">↑</button></form><p class="composer-hint">A private chat, shared between the three of you.</p></div>
       </section>
     </main>`;
 
@@ -79,8 +79,14 @@ function renderChat() {
   const draft = document.getElementById('draft');
   const send = document.getElementById('send');
   draft.addEventListener('input', () => { send.disabled = !draft.value.trim(); });
-  document.getElementById('attach').addEventListener('click', () => document.getElementById('photo-file').click());
-  document.getElementById('photo-file').addEventListener('change', async event => {
+  document.getElementById('attach').addEventListener('click', () => {
+    const choice = window.prompt('Choose what to share:\n1. Pictures\n2. Videos\n3. Documents\n\nEnter 1, 2, or 3');
+    if (choice === '1') document.getElementById('photo-file').click();
+    else if (choice === '2') document.getElementById('video-file').click();
+    else if (choice === '3') document.getElementById('document-file').click();
+  });
+  ['photo-file', 'video-file', 'document-file'].forEach(inputId => {
+  document.getElementById(inputId).addEventListener('change', async event => {
     const file = event.target.files?.[0];
     if (!file) return;
     const errorBox = document.getElementById('chat-error');
@@ -90,7 +96,7 @@ function renderChat() {
     const allowedExtensions = ['pdf','doc','docx','xls','xlsx','ppt','pptx','txt','csv'];
     const extGuess = (file.name.split('.').pop() || '').toLowerCase();
     const isDocument = allowedExtensions.includes(extGuess);
-    if (!isImage && !isVideo && !isDocument) { errorBox.textContent = 'Choose an image, video, PDF, or common document file.'; event.target.value = ''; return; }
+    if (!isImage && !isVideo && !isDocument) { errorBox.textContent = 'That file type is not supported.'; event.target.value = ''; return; }
     if (file.size > 50 * 1024 * 1024) { errorBox.textContent = 'Please choose a file smaller than 50 MB.'; event.target.value = ''; return; }
     const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
     const path = currentUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2) + '.' + ext;
@@ -105,6 +111,7 @@ function renderChat() {
     }
     attachButton.disabled = false; attachButton.textContent = '＋'; event.target.value = '';
     send.disabled = !draft.value.trim();
+  });
   });
   document.getElementById('composer').addEventListener('submit', async event => {
     event.preventDefault();
