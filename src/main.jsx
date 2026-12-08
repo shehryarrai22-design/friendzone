@@ -90,6 +90,7 @@ function renderChat() {
         <div class="profile-setting"><div class="avatar profile-preview" id="profile-preview">${initials(name)}</div><div><b>${escapeHtml(name)}</b><p>Profile picture</p></div></div>
         <label class="profile-upload" for="profile-file">Choose profile picture</label>
         <input id="profile-file" type="file" accept="image/*" hidden />
+        <button type="button" class="remove-profile-button" id="remove-profile-picture">Remove profile picture</button>
         <p class="settings-note" id="settings-note">Choose an image to update your profile picture for all friends.</p>
         ${name === 'Shehryar' ? `<div class="admin-tools"><p class="admin-label">ADMIN TOOLS</p><button type="button" class="clear-chat-button" id="clear-chat">Clear all chat</button><p class="admin-warning">Permanently deletes every message from the chat history for everyone.</p><p class="settings-note" id="clear-chat-status" aria-live="polite"></p></div>` : ''}
       </section>
@@ -202,6 +203,28 @@ function renderChat() {
     applyProfileAvatars();
   };
   loadProfiles();
+  document.getElementById('remove-profile-picture').addEventListener('click', async () => {
+    const button = document.getElementById('remove-profile-picture');
+    const note = document.getElementById('settings-note');
+    button.disabled = true;
+    note.textContent = 'Removing profile picture…';
+    const { error } = await supabase.from('profiles').upsert({
+      user_id: currentUser.id,
+      display_name: name,
+      avatar_path: null
+    });
+    if (error) {
+      note.textContent = 'Could not remove profile picture: ' + error.message;
+      button.disabled = false;
+      return;
+    }
+    profileCache[currentUser.id] = '';
+    setAvatar(document.getElementById('my-avatar'), name, '');
+    setAvatar(document.getElementById('profile-preview'), name, '');
+    note.textContent = 'Profile picture removed.';
+    button.disabled = false;
+    if (channel) channel.send({ type: 'broadcast', event: 'profile-updated', payload: { userId: currentUser.id } });
+  });
   profileFile.addEventListener('change', async event => {
     const file = event.target.files?.[0];
     if (!file) return;
