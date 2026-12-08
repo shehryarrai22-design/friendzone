@@ -69,6 +69,15 @@ function renderChat() {
         <div class="messages" id="messages"><div class="welcome"><div class="welcome-icon">✳</div><h2>Welcome to your space.</h2><p>This is the beginning of your story together. Say hello!</p></div><p class="tiny">Loading messages…</p></div>
         <div class="composer-area"><p class="error composer-error" id="chat-error"></p><form class="composer" id="composer"><input id="draft" placeholder="Message the three of us…" aria-label="Write a message"/><input id="photo-file" type="file" accept="image/*" hidden/><input id="video-file" type="file" accept="video/*" hidden/><input id="document-file" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" hidden/><button type="button" class="attach" id="attach" aria-label="Share files">＋</button><button id="send" disabled aria-label="Send message">↑</button></form><p class="composer-hint">A private chat, shared between the three of you.</p></div>
       </section>
+      <div class="attachment-backdrop" id="attachment-backdrop" hidden></div>
+      <section class="attachment-sheet" id="attachment-sheet" aria-label="Share an attachment" aria-hidden="true">
+        <div class="sheet-handle"></div>
+        <div class="attachment-grid">
+          <button type="button" class="attachment-option" data-file="photo-file"><span class="attachment-icon pictures-icon">▧</span><span>Pictures</span></button>
+          <button type="button" class="attachment-option" data-file="video-file"><span class="attachment-icon videos-icon">▶</span><span>Videos</span></button>
+          <button type="button" class="attachment-option" data-file="document-file"><span class="attachment-icon documents-icon">▤</span><span>Documents</span></button>
+        </div>
+      </section>
     </main>`;
 
   document.getElementById('logout').addEventListener('click', async () => {
@@ -79,11 +88,28 @@ function renderChat() {
   const draft = document.getElementById('draft');
   const send = document.getElementById('send');
   draft.addEventListener('input', () => { send.disabled = !draft.value.trim(); });
+  const attachmentSheet = document.getElementById('attachment-sheet');
+  const attachmentBackdrop = document.getElementById('attachment-backdrop');
+  const closeAttachmentSheet = () => {
+    attachmentSheet.classList.remove('open');
+    attachmentSheet.setAttribute('aria-hidden', 'true');
+    attachmentBackdrop.hidden = true;
+  };
   document.getElementById('attach').addEventListener('click', () => {
-    const choice = window.prompt('Choose what to share:\n1. Pictures\n2. Videos\n3. Documents\n\nEnter 1, 2, or 3');
-    if (choice === '1') document.getElementById('photo-file').click();
-    else if (choice === '2') document.getElementById('video-file').click();
-    else if (choice === '3') document.getElementById('document-file').click();
+    attachmentBackdrop.hidden = false;
+    attachmentSheet.classList.add('open');
+    attachmentSheet.setAttribute('aria-hidden', 'false');
+  });
+  attachmentBackdrop.addEventListener('click', closeAttachmentSheet);
+  document.querySelectorAll('.attachment-option').forEach(option => {
+    option.addEventListener('click', () => {
+      const input = document.getElementById(option.dataset.file);
+      closeAttachmentSheet();
+      input.click();
+    });
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') closeAttachmentSheet();
   });
   ['photo-file', 'video-file', 'document-file'].forEach(inputId => {
   document.getElementById(inputId).addEventListener('change', async event => {
