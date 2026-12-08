@@ -10,6 +10,21 @@ let currentUser = null;
 let channel = null;
 let renderedUserId = null;
 
+// Unlock audio from the login click (before the chat screen is rendered), so
+// this tab can still play incoming-message sounds while it is in the background.
+let notificationAudioContext = null;
+const unlockNotificationAudio = () => {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return;
+  if (!notificationAudioContext) notificationAudioContext = new AudioContextClass();
+  if (notificationAudioContext.state === 'suspended') notificationAudioContext.resume().catch(() => {});
+};
+document.addEventListener('pointerdown', unlockNotificationAudio);
+document.addEventListener('keydown', unlockNotificationAudio);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) unlockNotificationAudio();
+});
+
 const emailFor = name => name.toLowerCase() + '@friendzone.local';
 const initials = name => (name || '?').slice(0, 1).toUpperCase();
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -273,16 +288,6 @@ function renderChat() {
     send.disabled = !draft.value.trim();
   });
 
-  // Unlock browser audio after the user's first interaction, then play a soft chime for incoming messages.
-  let notificationAudioContext = null;
-  const unlockNotificationAudio = () => {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return;
-    if (!notificationAudioContext) notificationAudioContext = new AudioContextClass();
-    if (notificationAudioContext.state === 'suspended') notificationAudioContext.resume().catch(() => {});
-  };
-  document.addEventListener('pointerdown', unlockNotificationAudio, { once: true });
-  document.addEventListener('keydown', unlockNotificationAudio, { once: true });
   const playMessageSound = () => {
     if (!notificationAudioContext || notificationAudioContext.state !== 'running') return;
     const ctx = notificationAudioContext;
