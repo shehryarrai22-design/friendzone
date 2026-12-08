@@ -43,3 +43,12 @@
 .settings-note{color:#9295a8;font-size:11px;line-height:1.5}
 .message{animation:message-in .22s ease-out both}
 @keyframes message-in{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+
+
+/* Shehryar-only admin controls */
+.admin-tools{margin-top:34px;padding-top:22px;border-top:1px solid #ffffff18}
+.admin-label{margin:0 0 12px;color:#a99ce4;font-size:10px;font-weight:700;letter-spacing:1.5px}
+.clear-chat-button{width:100%;padding:13px 15px;border:1px solid #ff718b55;border-radius:11px;background:#a52e4930;color:#ff9bad;font-size:13px;font-weight:700;cursor:pointer}
+.clear-chat-button:hover{background:#a52e4950}
+.clear-chat-button:disabled{opacity:.55;cursor:wait}
+.admin-warning{margin:9px 0;color:#9295a8;font-size:11px;line-height:1.5}
