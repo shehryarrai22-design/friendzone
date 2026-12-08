@@ -15,3 +15,24 @@
 .attachment-option:hover .attachment-icon{background:#ffffff0c;transform:translateY(-2px)}
 .pictures-icon{color:#1689f7}.videos-icon{color:#f02d83}.documents-icon{color:#9b78ff}
 @media(max-width:520px){.attachment-sheet{padding:10px 14px 26px}.attachment-grid{gap:4px}.attachment-icon{width:min(22vw,78px);height:62px;border-radius:22px}.attachment-option{font-size:13px}}
+
+/* Profile settings, typing and avatar polish */
+.header-actions{display:flex;align-items:center;gap:16px}
+.settings-button{width:36px;height:36px;border:1px solid #ffffff1c;border-radius:11px;background:#222638;color:#c9c1ff;font-size:18px;cursor:pointer}
+.typing-indicator{height:17px;margin:0 0 4px;color:#a99ce4;font-size:11px}
+.avatar.has-photo{background-size:cover;background-position:center;background-repeat:no-repeat;color:transparent}
+.settings-backdrop{position:fixed;inset:0;z-index:30;background:#0008;backdrop-filter:blur(2px)}
+.settings-backdrop[hidden]{display:none}
+.settings-panel{position:fixed;z-index:31;top:0;right:0;width:min(390px,100%);height:100%;padding:26px;background:#191c29;border-left:1px solid #ffffff1a;box-shadow:-20px 0 60px #0008;transform:translateX(105%);transition:transform .24s ease}
+.settings-panel.open{transform:translateX(0)}
+.settings-heading{display:flex;justify-content:space-between;align-items:flex-start}
+.settings-heading h2{margin:0;font:700 22px Manrope}
+.settings-heading p,.profile-setting p{margin:5px 0;color:#9699ab;font-size:12px}
+.settings-heading button{border:0;background:transparent;color:#c8c4d8;font-size:27px;cursor:pointer}
+.profile-setting{display:flex;align-items:center;gap:14px;margin:34px 0 20px;padding:18px;border:1px solid #ffffff18;border-radius:15px;background:#222638}
+.profile-setting b{font-size:14px}
+.profile-preview{width:54px;height:54px;border-radius:17px;font-size:20px}
+.profile-upload{display:block;padding:13px 15px;border-radius:11px;background:#8e79ed;color:white;text-align:center;font-size:13px;font-weight:700;cursor:pointer}
+.settings-note{color:#9295a8;font-size:11px;line-height:1.5}
+.message{animation:message-in .22s ease-out both}
+@keyframes message-in{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
