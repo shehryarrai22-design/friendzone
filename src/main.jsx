@@ -91,6 +91,7 @@ function renderChat() {
         <label class="profile-upload" for="profile-file">Choose profile picture</label>
         <input id="profile-file" type="file" accept="image/*" hidden />
         <p class="settings-note" id="settings-note">Choose an image to update your profile picture for all friends.</p>
+        ${name === 'Shehryar' ? `<div class="admin-tools"><p class="admin-label">ADMIN TOOLS</p><button type="button" class="clear-chat-button" id="clear-chat">Clear all chat</button><p class="admin-warning">Permanently deletes every message from the chat history for everyone.</p><p class="settings-note" id="clear-chat-status" aria-live="polite"></p></div>` : ''}
       </section>
       <div class="attachment-backdrop" id="attachment-backdrop" hidden></div>
       <section class="attachment-sheet" id="attachment-sheet" aria-label="Share an attachment" aria-hidden="true">
@@ -102,6 +103,29 @@ function renderChat() {
         </div>
       </section>
     </main>`;
+
+  if (name === 'Shehryar') {
+    document.getElementById('clear-chat')?.addEventListener('click', async () => {
+      const status = document.getElementById('clear-chat-status');
+      if (!window.confirm('Clear the entire FriendZone chat? This permanently deletes all messages for everyone and cannot be undone.')) return;
+      const button = document.getElementById('clear-chat');
+      button.disabled = true;
+      button.textContent = 'Clearing chat…';
+      status.textContent = '';
+      const { error } = await supabase.from('messages').delete().gte('id', 0);
+      if (error) {
+        status.textContent = 'Could not clear chat: ' + error.message;
+        button.disabled = false;
+        button.textContent = 'Clear all chat';
+        return;
+      }
+      list.innerHTML = '<div class="welcome"><div class="welcome-icon">✳</div><h2>Welcome to your space.</h2><p>This is the beginning of your story together. Say hello!</p></div><div id="message-bottom"></div>';
+      if (channel) channel.send({ type: 'broadcast', event: 'chat-cleared', payload: { by: 'Shehryar' } });
+      status.textContent = 'Chat history cleared for everyone.';
+      button.disabled = false;
+      button.textContent = 'Clear all chat';
+    });
+  }
 
   document.getElementById('logout').addEventListener('click', async () => {
     await supabase.auth.signOut();
@@ -355,6 +379,10 @@ function renderChat() {
       else showMessages(data || []);
     });
   channel = supabase.channel('friendzone-messages')
+    .on('broadcast', { event: 'chat-cleared' }, () => {
+      if (renderedUserId !== currentUser?.id) return;
+      list.innerHTML = '<div class="welcome"><div class="welcome-icon">✳</div><h2>Welcome to your space.</h2><p>This is the beginning of your story together. Say hello!</p></div><div id="message-bottom"></div>';
+    })
     .on('broadcast', { event: 'typing' }, ({ payload }) => showTyping(payload?.name || 'A friend', !!payload?.isTyping))
     .on('broadcast', { event: 'profile-updated' }, () => loadProfiles(true))
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
