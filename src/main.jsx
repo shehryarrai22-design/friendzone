@@ -313,7 +313,7 @@ function renderChat() {
       if (existing) return;
       const m = payload.new;
       if ([...list.querySelectorAll('.message')].some(el => el.dataset.messageId === String(m.id))) return;
-      messageHtml(m).then(html => {
+      messageHtml(m).then(async html => {
         if (renderedUserId !== currentUser?.id) return;
         const wrapper = document.createElement('div'); wrapper.innerHTML = html;
         if (wrapper.firstElementChild) {
