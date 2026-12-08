@@ -272,10 +272,23 @@ function renderChat() {
 
   const list = document.getElementById('messages');
   const scrollMessagesToBottom = () => {
-    requestAnimationFrame(() => requestAnimationFrame(() => {
+    const scrollNow = () => {
       list.scrollTop = list.scrollHeight;
-    }));
+      list.scrollTo({ top: list.scrollHeight, behavior: 'auto' });
+    };
+    requestAnimationFrame(() => {
+      scrollNow();
+      requestAnimationFrame(scrollNow);
+      setTimeout(scrollNow, 120);
+      setTimeout(scrollNow, 350);
+    });
   };
+  // Keep the newest message at the bottom when media finishes loading.
+  list.addEventListener('load', event => {
+    if (event.target && (event.target.tagName === 'IMG' || event.target.tagName === 'VIDEO')) {
+      scrollMessagesToBottom();
+    }
+  }, true);
   const messageHtml = async m => {
     let attachment = '';
     if (m.attachment_path) {
