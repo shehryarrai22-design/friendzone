@@ -52,3 +52,9 @@
 .clear-chat-button:hover{background:#a52e4950}
 .clear-chat-button:disabled{opacity:.55;cursor:wait}
 .admin-warning{margin:9px 0;color:#9295a8;font-size:11px;line-height:1.5}
+
+
+/* Match the remove-picture button to the choose-picture button */
+.remove-profile-button{display:block;width:100%;margin-top:10px;padding:13px 15px;border:0;border-radius:11px;background:#8e79ed;color:white;text-align:center;font-size:13px;font-weight:700;cursor:pointer;transition:background .15s,transform .15s}
+.remove-profile-button:hover{background:#a08df5;transform:translateY(-1px)}
+.remove-profile-button:disabled{opacity:.6;cursor:wait;transform:none}
