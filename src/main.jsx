@@ -271,6 +271,11 @@ function renderChat() {
   });
 
   const list = document.getElementById('messages');
+  const scrollMessagesToBottom = () => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      list.scrollTop = list.scrollHeight;
+    }));
+  };
   const messageHtml = async m => {
     let attachment = '';
     if (m.attachment_path) {
@@ -290,7 +295,7 @@ function renderChat() {
     const rendered = await Promise.all(rows.map(messageHtml));
     if (renderedUserId !== currentUser?.id) return;
     list.innerHTML = '<div class="welcome"><div class="welcome-icon">✳</div><h2>Welcome to your space.</h2><p>This is the beginning of your story together. Say hello!</p></div>' + rendered.join('') + '<div id="message-bottom"></div>';
-    list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
+    scrollMessagesToBottom();
     loadProfiles();
   };
   supabase.from('messages').select('*').order('created_at', { ascending: true }).limit(300)
@@ -313,9 +318,10 @@ function renderChat() {
         const wrapper = document.createElement('div'); wrapper.innerHTML = html;
         if (wrapper.firstElementChild) {
           list.appendChild(wrapper.firstElementChild);
+          await loadProfiles();
           const senderAvatar = wrapper.firstElementChild.querySelector('.message-avatar');
           setAvatar(senderAvatar, m.sender, profileCache[profileIdByName[m.sender]] || '');
-          list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
+          scrollMessagesToBottom();
         }
       });
     }).subscribe();
