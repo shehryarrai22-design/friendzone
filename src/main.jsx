@@ -63,11 +63,19 @@ function renderChat() {
         <div class="side-label">YOUR SPACE</div><div class="room active"><span class="hash">#</span><span>the three of us</span><i>●</i></div>
         <div class="side-label people-label">THE FRIENDS <span>3</span></div>
         ${friends.map((n,i) => `<div class="person"><div class="avatar av${i}">${initials(n)}</div><span>${n}</span><i class="online-dot"></i></div>`).join('')}
-        <div class="sidebar-bottom"><div class="avatar me">${initials(name)}</div><div class="me-info"><b>${escapeHtml(name)}</b><small>You're signed in</small></div><button class="logout" id="logout" title="Log out">↗</button></div>
+        <div class="sidebar-bottom"><div class="avatar me" id="my-avatar">${initials(name)}</div><div class="me-info"><b>${escapeHtml(name)}</b><small>You're signed in</small></div><button class="logout" id="logout" title="Log out">↗</button></div>
       </aside>
-      <section class="conversation"><header class="chat-header"><div><div class="channel-name"># the three of us</div><p>Our little corner of the internet ✨</p></div><div class="header-count"><span class="online-dot"></span> 3 friends</div></header>
+      <section class="conversation"><header class="chat-header"><div><div class="channel-name"># the three of us</div><p>Our little corner of the internet ✨</p></div><div class="header-actions"><div class="header-count"><span class="online-dot"></span> 3 friends</div><button type="button" class="settings-button" id="open-settings" aria-label="Settings" title="Settings">⚙</button></div></header>
         <div class="messages" id="messages"><div class="welcome"><div class="welcome-icon">✳</div><h2>Welcome to your space.</h2><p>This is the beginning of your story together. Say hello!</p></div><p class="tiny">Loading messages…</p></div>
-        <div class="composer-area"><p class="error composer-error" id="chat-error"></p><form class="composer" id="composer"><input id="draft" placeholder="Message the three of us…" aria-label="Write a message"/><input id="photo-file" type="file" accept="image/*" hidden/><input id="video-file" type="file" accept="video/*" hidden/><input id="document-file" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" hidden/><button type="button" class="attach" id="attach" aria-label="Share files">＋</button><button id="send" disabled aria-label="Send message">↑</button></form><p class="composer-hint">A private chat, shared between the three of you.</p></div>
+        <div class="composer-area"><p class="error composer-error" id="chat-error"></p><form class="composer" id="composer"><input id="draft" placeholder="Message the three of us…" aria-label="Write a message"/><input id="photo-file" type="file" accept="image/*" hidden/><input id="video-file" type="file" accept="video/*" hidden/><input id="document-file" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" hidden/><button type="button" class="attach" id="attach" aria-label="Share files">＋</button><button id="send" disabled aria-label="Send message">↑</button></form><p class="typing-indicator" id="typing-indicator" aria-live="polite"></p><p class="composer-hint">A private chat, shared between the three of you.</p></div>
+      </section>
+      <div class="settings-backdrop" id="settings-backdrop" hidden></div>
+      <section class="settings-panel" id="settings-panel" aria-label="Settings" aria-hidden="true">
+        <div class="settings-heading"><div><h2>Settings</h2><p>Make your profile yours</p></div><button type="button" id="close-settings" aria-label="Close settings">×</button></div>
+        <div class="profile-setting"><div class="avatar profile-preview" id="profile-preview">${initials(name)}</div><div><b>${escapeHtml(name)}</b><p>Profile picture</p></div></div>
+        <label class="profile-upload" for="profile-file">Choose profile picture</label>
+        <input id="profile-file" type="file" accept="image/*" hidden />
+        <p class="settings-note" id="settings-note">Choose an image to update your profile picture for all friends.</p>
       </section>
       <div class="attachment-backdrop" id="attachment-backdrop" hidden></div>
       <section class="attachment-sheet" id="attachment-sheet" aria-label="Share an attachment" aria-hidden="true">
@@ -85,9 +93,101 @@ function renderChat() {
     currentUser = null;
     renderLogin();
   });
+  const profileCache = {};
+  const profileFile = document.getElementById('profile-file');
+  const settingsPanel = document.getElementById('settings-panel');
+  const settingsBackdrop = document.getElementById('settings-backdrop');
+  const closeSettings = () => {
+    settingsPanel.classList.remove('open');
+    settingsPanel.setAttribute('aria-hidden', 'true');
+    settingsBackdrop.hidden = true;
+  };
+  document.getElementById('open-settings').addEventListener('click', () => {
+    settingsBackdrop.hidden = false;
+    settingsPanel.classList.add('open');
+    settingsPanel.setAttribute('aria-hidden', 'false');
+  });
+  document.getElementById('close-settings').addEventListener('click', closeSettings);
+  settingsBackdrop.addEventListener('click', closeSettings);
+  const setAvatar = (element, nameForAvatar, urlForAvatar) => {
+    if (!element) return;
+    if (urlForAvatar) {
+      element.innerHTML = '';
+      element.style.backgroundImage = 'url("' + urlForAvatar.replace(/"/g, '%22') + '")';
+      element.classList.add('has-photo');
+    } else {
+      element.style.backgroundImage = '';
+      element.classList.remove('has-photo');
+      element.textContent = initials(nameForAvatar);
+    }
+  };
+  const loadProfiles = async () => {
+    const { data } = await supabase.from('profiles').select('user_id, display_name, avatar_path');
+    for (const profile of data || []) {
+      if (profile.avatar_path) {
+        const { data: signed } = await supabase.storage.from('friendzone-photos').createSignedUrl(profile.avatar_path, 3600);
+        profileCache[profile.user_id] = signed?.signedUrl || '';
+      }
+    }
+    const mine = profileCache[currentUser.id] || '';
+    setAvatar(document.getElementById('my-avatar'), name, mine);
+    setAvatar(document.getElementById('profile-preview'), name, mine);
+    document.querySelectorAll('.person').forEach((person, index) => {
+      const friendName = friends[index];
+      const userId = (data || []).find(p => p.display_name === friendName)?.user_id;
+      if (userId) setAvatar(person.querySelector('.avatar'), friendName, profileCache[userId]);
+    });
+    document.querySelectorAll('.message').forEach(message => {
+      const senderName = message.querySelector('.message-meta b')?.textContent;
+      const userId = (data || []).find(p => p.display_name === senderName)?.user_id;
+      if (userId) setAvatar(message.querySelector('.message-avatar'), senderName, profileCache[userId]);
+    });
+  };
+  loadProfiles();
+  profileFile.addEventListener('change', async event => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const note = document.getElementById('settings-note');
+    if (!file.type.startsWith('image/')) { note.textContent = 'Please choose an image file.'; return; }
+    if (file.size > 5 * 1024 * 1024) { note.textContent = 'Please choose an image smaller than 5 MB.'; return; }
+    note.textContent = 'Uploading profile picture…';
+    const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+    const path = currentUser.id + '/avatar-' + Date.now() + '.' + ext;
+    const { error: uploadError } = await supabase.storage.from('friendzone-photos').upload(path, file, { contentType: file.type, upsert: true });
+    if (uploadError) { note.textContent = 'Upload failed: ' + uploadError.message; return; }
+    const { error: saveError } = await supabase.from('profiles').upsert({ user_id: currentUser.id, display_name: name, avatar_path: path });
+    if (saveError) { note.textContent = 'Could not save profile: ' + saveError.message; return; }
+    const { data: signed } = await supabase.storage.from('friendzone-photos').createSignedUrl(path, 3600);
+    profileCache[currentUser.id] = signed?.signedUrl || '';
+    setAvatar(document.getElementById('my-avatar'), name, profileCache[currentUser.id]);
+    setAvatar(document.getElementById('profile-preview'), name, profileCache[currentUser.id]);
+    note.textContent = 'Profile picture updated!';
+    event.target.value = '';
+    if (channel) channel.send({ type: 'broadcast', event: 'profile-updated', payload: { userId: currentUser.id } });
+  });
   const draft = document.getElementById('draft');
   const send = document.getElementById('send');
-  draft.addEventListener('input', () => { send.disabled = !draft.value.trim(); });
+  let typingStopTimer = null;
+  let typingVisibleTimer = null;
+  const typingIndicator = document.getElementById('typing-indicator');
+  const showTyping = (typingName, isTyping) => {
+    if (typingName === name) return;
+    if (isTyping) {
+      typingIndicator.textContent = typingName + ' is typing…';
+      clearTimeout(typingVisibleTimer);
+      typingVisibleTimer = setTimeout(() => { typingIndicator.textContent = ''; }, 2200);
+    } else if (typingIndicator.textContent.startsWith(typingName + ' is typing')) {
+      typingIndicator.textContent = '';
+    }
+  };
+  draft.addEventListener('input', () => {
+    send.disabled = !draft.value.trim();
+    if (channel) {
+      channel.send({ type: 'broadcast', event: 'typing', payload: { userId: currentUser.id, name, isTyping: true } });
+      clearTimeout(typingStopTimer);
+      typingStopTimer = setTimeout(() => channel?.send({ type: 'broadcast', event: 'typing', payload: { userId: currentUser.id, name, isTyping: false } }), 1400);
+    }
+  });
   const attachmentSheet = document.getElementById('attachment-sheet');
   const attachmentBackdrop = document.getElementById('attachment-backdrop');
   const closeAttachmentSheet = () => {
@@ -171,7 +271,8 @@ function renderChat() {
     const rendered = await Promise.all(rows.map(messageHtml));
     if (renderedUserId !== currentUser?.id) return;
     list.innerHTML = '<div class="welcome"><div class="welcome-icon">✳</div><h2>Welcome to your space.</h2><p>This is the beginning of your story together. Say hello!</p></div>' + rendered.join('') + '<div id="message-bottom"></div>';
-    document.getElementById('message-bottom')?.scrollIntoView({ behavior: 'smooth' });
+    list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
+    loadProfiles();
   };
   supabase.from('messages').select('*').order('created_at', { ascending: true }).limit(300)
     .then(({ data, error }) => {
@@ -180,6 +281,8 @@ function renderChat() {
       else showMessages(data || []);
     });
   channel = supabase.channel('friendzone-messages')
+    .on('broadcast', { event: 'typing' }, ({ payload }) => showTyping(payload?.name || 'A friend', !!payload?.isTyping))
+    .on('broadcast', { event: 'profile-updated' }, () => loadProfiles())
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
       if (renderedUserId !== currentUser?.id) return;
       const existing = [...list.querySelectorAll('.message')].some(el => el.dataset.messageId === String(payload.new.id));
@@ -189,7 +292,11 @@ function renderChat() {
       messageHtml(m).then(html => {
         if (renderedUserId !== currentUser?.id) return;
         const wrapper = document.createElement('div'); wrapper.innerHTML = html;
-        if (wrapper.firstElementChild) list.appendChild(wrapper.firstElementChild);
+        if (wrapper.firstElementChild) {
+          list.appendChild(wrapper.firstElementChild);
+          list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
+          loadProfiles();
+        }
       });
     }).subscribe();
 }
