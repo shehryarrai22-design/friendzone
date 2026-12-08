@@ -39,6 +39,7 @@ alter table public.messages add column if not exists attachment_path text;
 alter table public.messages add column if not exists attachment_name text;
 alter table public.messages add column if not exists attachment_type text;
 alter table public.messages drop constraint if exists messages_body_check;
+alter table public.messages drop constraint if exists messages_body_or_photo_check;
 alter table public.messages add constraint messages_body_or_photo_check
   check (
     char_length(body) <= 4000 and
