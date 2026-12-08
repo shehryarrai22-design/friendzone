@@ -4,7 +4,7 @@ import './style.css';
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const root = document.getElementById('root');
-const supabase = url && key ? createClient(url, key) : null;
+const supabase = url && key ? createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }) : null;
 const friends = ['Abdullah', 'Shehryar', 'Rayyan'];
 let currentUser = null;
 let channel = null;
