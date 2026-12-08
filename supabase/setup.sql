@@ -78,3 +78,30 @@ using (
     'rayyan@friendzone.local'
   )
 );
+
+
+-- Per-user profile pictures.
+create table if not exists public.profiles (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  display_name text not null check (display_name in ('Abdullah','Shehryar','Rayyan')),
+  avatar_path text,
+  updated_at timestamptz not null default now()
+);
+alter table public.profiles enable row level security;
+drop policy if exists "Friends can view profiles" on public.profiles;
+create policy "Friends can view profiles" on public.profiles
+for select to authenticated using (
+  auth.jwt()->>'email' in ('abdullah@friendzone.local','shehryar@friendzone.local','rayyan@friendzone.local')
+);
+drop policy if exists "Friends can update their own profile" on public.profiles;
+create policy "Friends can update their own profile" on public.profiles
+for insert to authenticated with check (
+  user_id = auth.uid()
+  and (
+    (auth.jwt()->>'email' = 'abdullah@friendzone.local' and display_name = 'Abdullah') or
+    (auth.jwt()->>'email' = 'shehryar@friendzone.local' and display_name = 'Shehryar') or
+    (auth.jwt()->>'email' = 'rayyan@friendzone.local' and display_name = 'Rayyan')
+  )
+);
+create policy "Friends can edit their own profile" on public.profiles
+for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
