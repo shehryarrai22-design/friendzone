@@ -26,6 +26,13 @@ for insert to authenticated with check (
   (auth.jwt()->>'email' = 'rayyan@friendzone.local' and sender = 'Rayyan')
 );
 
+-- Only Shehryar (the admin account) can delete chat messages.
+drop policy if exists "Shehryar can clear all messages" on public.messages;
+create policy "Shehryar can clear all messages" on public.messages
+for delete to authenticated
+using (auth.jwt()->>'email' = 'shehryar@friendzone.local');
+
+
 -- Enable realtime updates for new messages.
 do $$
 begin
