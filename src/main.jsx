@@ -94,6 +94,9 @@ function renderChat() {
     renderLogin();
   });
   const profileCache = {};
+  const profileIdByName = {};
+  let profilesLoaded = false;
+  let profilesLoading = null;
   const profileFile = document.getElementById('profile-file');
   const settingsPanel = document.getElementById('settings-panel');
   const settingsBackdrop = document.getElementById('settings-backdrop');
@@ -111,9 +114,12 @@ function renderChat() {
   settingsBackdrop.addEventListener('click', closeSettings);
   const setAvatar = (element, nameForAvatar, urlForAvatar) => {
     if (!element) return;
-    if (urlForAvatar) {
-      element.innerHTML = '';
-      element.style.backgroundImage = 'url("' + urlForAvatar.replace(/"/g, '%22') + '")';
+    const nextUrl = urlForAvatar || '';
+    if (element.dataset.avatarUrl === nextUrl) return;
+    element.dataset.avatarUrl = nextUrl;
+    if (nextUrl) {
+      element.textContent = '';
+      element.style.backgroundImage = 'url("' + nextUrl.replace(/"/g, '%22') + '")';
       element.classList.add('has-photo');
     } else {
       element.style.backgroundImage = '';
@@ -121,27 +127,40 @@ function renderChat() {
       element.textContent = initials(nameForAvatar);
     }
   };
-  const loadProfiles = async () => {
-    const { data } = await supabase.from('profiles').select('user_id, display_name, avatar_path');
-    for (const profile of data || []) {
-      if (profile.avatar_path) {
-        const { data: signed } = await supabase.storage.from('friendzone-photos').createSignedUrl(profile.avatar_path, 3600);
-        profileCache[profile.user_id] = signed?.signedUrl || '';
-      }
-    }
-    const mine = profileCache[currentUser.id] || '';
-    setAvatar(document.getElementById('my-avatar'), name, mine);
-    setAvatar(document.getElementById('profile-preview'), name, mine);
+  const applyProfileAvatars = () => {
+    setAvatar(document.getElementById('my-avatar'), name, profileCache[currentUser.id] || '');
+    setAvatar(document.getElementById('profile-preview'), name, profileCache[currentUser.id] || '');
     document.querySelectorAll('.person').forEach((person, index) => {
       const friendName = friends[index];
-      const userId = (data || []).find(p => p.display_name === friendName)?.user_id;
-      if (userId) setAvatar(person.querySelector('.avatar'), friendName, profileCache[userId]);
+      const userId = profileIdByName[friendName];
+      if (userId) setAvatar(person.querySelector('.avatar'), friendName, profileCache[userId] || '');
     });
     document.querySelectorAll('.message').forEach(message => {
       const senderName = message.querySelector('.message-meta b')?.textContent;
-      const userId = (data || []).find(p => p.display_name === senderName)?.user_id;
-      if (userId) setAvatar(message.querySelector('.message-avatar'), senderName, profileCache[userId]);
+      const userId = profileIdByName[senderName];
+      if (userId) setAvatar(message.querySelector('.message-avatar'), senderName, profileCache[userId] || '');
     });
+  };
+  const loadProfiles = async (force = false) => {
+    if (profilesLoaded && !force) { applyProfileAvatars(); return; }
+    if (profilesLoading && !force) { await profilesLoading; applyProfileAvatars(); return; }
+    profilesLoading = (async () => {
+      const { data, error } = await supabase.from('profiles').select('user_id, display_name, avatar_path');
+      if (error) return;
+      for (const profile of data || []) {
+        profileIdByName[profile.display_name] = profile.user_id;
+        if (profile.avatar_path && (force || !profileCache[profile.user_id])) {
+          const { data: signed } = await supabase.storage.from('friendzone-photos').createSignedUrl(profile.avatar_path, 3600);
+          profileCache[profile.user_id] = signed?.signedUrl || '';
+        } else if (!profile.avatar_path) {
+          profileCache[profile.user_id] = '';
+        }
+      }
+      profilesLoaded = true;
+    })();
+    await profilesLoading;
+    profilesLoading = null;
+    applyProfileAvatars();
   };
   loadProfiles();
   profileFile.addEventListener('change', async event => {
@@ -282,7 +301,7 @@ function renderChat() {
     });
   channel = supabase.channel('friendzone-messages')
     .on('broadcast', { event: 'typing' }, ({ payload }) => showTyping(payload?.name || 'A friend', !!payload?.isTyping))
-    .on('broadcast', { event: 'profile-updated' }, () => loadProfiles())
+    .on('broadcast', { event: 'profile-updated' }, () => loadProfiles(true))
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
       if (renderedUserId !== currentUser?.id) return;
       const existing = [...list.querySelectorAll('.message')].some(el => el.dataset.messageId === String(payload.new.id));
@@ -294,8 +313,9 @@ function renderChat() {
         const wrapper = document.createElement('div'); wrapper.innerHTML = html;
         if (wrapper.firstElementChild) {
           list.appendChild(wrapper.firstElementChild);
+          const senderAvatar = wrapper.firstElementChild.querySelector('.message-avatar');
+          setAvatar(senderAvatar, m.sender, profileCache[profileIdByName[m.sender]] || '');
           list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
-          loadProfiles();
         }
       });
     }).subscribe();
