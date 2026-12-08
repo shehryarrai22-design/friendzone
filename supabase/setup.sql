@@ -36,6 +36,8 @@ end $$;
 
 -- Private photo sharing setup (safe to run after the original setup).
 alter table public.messages add column if not exists attachment_path text;
+alter table public.messages add column if not exists attachment_name text;
+alter table public.messages add column if not exists attachment_type text;
 alter table public.messages drop constraint if exists messages_body_check;
 alter table public.messages add constraint messages_body_or_photo_check
   check (
@@ -44,12 +46,12 @@ alter table public.messages add constraint messages_body_or_photo_check
   );
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('friendzone-photos', 'friendzone-photos', false, 8388608,
-        array['image/jpeg','image/png','image/gif','image/webp'])
+values ('friendzone-photos', 'friendzone-photos', false, 52428800,
+        array['image/jpeg','image/png','image/gif','image/webp','video/mp4','video/webm','video/quicktime','application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation','text/plain','text/csv'])
 on conflict (id) do update set
   public = false,
-  file_size_limit = 8388608,
-  allowed_mime_types = array['image/jpeg','image/png','image/gif','image/webp'];
+  file_size_limit = 52428800,
+  allowed_mime_types = array['image/jpeg','image/png','image/gif','image/webp','video/mp4','video/webm','video/quicktime','application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation','text/plain','text/csv'];
 
 drop policy if exists "Friends can upload their own photos" on storage.objects;
 create policy "Friends can upload their own photos"
